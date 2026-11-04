@@ -4,6 +4,10 @@ pub const MAX_CLIPBOARD_PNG_BYTES: usize = 256 * 1024 * 1024;
 
 /// Platform services the app crate provides (file dialogs, clipboard, URLs).
 pub trait Services {
+    /// Optional host identity. The default preserves the upstream name and artwork.
+    fn branding(&self) -> Option<crate::Branding> {
+        None
+    }
     fn pick_open(&mut self, _title: &str, _exts: &[&str]) -> DialogFuture {
         Box::pin(std::future::ready(None))
     }

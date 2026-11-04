@@ -151,11 +151,44 @@ pub fn faces(need: u8, lang: &str, have: &dyn Fn(char) -> bool) -> Vec<Arc<Face>
         if have(c) || out.iter().any(|f| f.has_char(c)) {
             continue;
         }
+        #[cfg(target_env = "ohos")]
+        if let Some(face) = harmony_faces().iter().find(|f| f.has_char(c)) {
+            out.push(face.clone());
+            continue;
+        }
         if let Some(face) = figcraft_text::face_with_char(c, &families) {
             out.push(face);
         }
     }
     out
+}
+
+/// Fixed system fallbacks, read once when a script first needs them. No font assets are bundled.
+#[cfg(target_env = "ohos")]
+fn harmony_faces() -> &'static [Arc<Face>] {
+    use std::io::Read;
+    use std::sync::OnceLock;
+
+    static FACES: OnceLock<Vec<Arc<Face>>> = OnceLock::new();
+    FACES.get_or_init(|| {
+        const MAX_BYTES: u64 = 40 * 1024 * 1024;
+        ["/system/fonts/HarmonyOS_Sans_SC.ttf", "/system/fonts/HarmonyOS_Sans_TC.ttf", "/system/fonts/HarmonyOS_Sans.ttf"]
+            .into_iter()
+            .filter_map(|path| {
+                let file = std::fs::File::open(path).ok()?;
+                let meta = file.metadata().ok()?;
+                if !meta.is_file() || meta.len() > MAX_BYTES {
+                    return None;
+                }
+                let mut bytes = Vec::new();
+                file.take(MAX_BYTES + 1).read_to_end(&mut bytes).ok()?;
+                if bytes.len() as u64 > MAX_BYTES {
+                    return None;
+                }
+                Face::from_bytes(figcraft_text::fontdb::FontBytes::Shared(Arc::new(bytes)), 0, None, None).map(Arc::new)
+            })
+            .collect()
+    })
 }
 
 #[cfg(test)]

@@ -8,6 +8,11 @@ description = "FigCraft egui frontend (the Figma-style UI: canvas, toolbar, laye
 [lints]
 workspace = true
 
+[features]
+default = ["upstream-branding"]
+# Downstream hosts can omit the upstream artwork and supply their own identity.
+upstream-branding = []
+
 [dependencies]
 craft-ui = { workspace = true }
 figcraft-geom = { workspace = true }
@@ -39,5 +44,5 @@ wat = { workspace = true }
 # Dependency dev-features do not propagate into app release builds.
 egui = { workspace = true, features = ["default_fonts", "monochrome_emoji_fonts"] }
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+[target.'cfg(all(not(target_arch = "wasm32"), not(target_env = "ohos")))'.dependencies]
 craft-update = { workspace = true }

@@ -140,17 +140,21 @@ pub(crate) fn tab_strip<T: Copy + PartialEq>(ui: &mut egui::Ui, t: &Tokens, tabs
 }
 
 /// About ▸ About: the logo, version, blurb and links.
-fn about_body(ui: &mut egui::Ui, t: &Tokens) {
+fn about_body(ui: &mut egui::Ui, t: &Tokens, branding: Option<crate::Branding>) {
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(48.0, 48.0), Sense::hover());
-        crate::theme::paint_app_icon(ui, r);
+        crate::branding::paint_icon(ui, r, branding);
         ui.vertical(|ui| {
             let (wordmark, _) = ui.allocate_exact_size(vec2(130.0, 23.0), Sense::hover());
-            crate::theme::paint_wordmark(ui.painter(), egui::pos2(wordmark.min.x, wordmark.center().y), 18.0, t);
+            crate::branding::paint_name(ui.painter(), egui::pos2(wordmark.min.x, wordmark.center().y), 18.0, t, branding);
             ui.label(RichText::new(trf("Version {version}", &[("version", &VERSION)])).color(t.text_secondary));
         });
     });
     ui.add_space(12.0);
+    if let Some(brand) = branding {
+        ui.label(brand.attribution);
+        return;
+    }
     ui.label(tr(
         "Interface design and prototyping. A free, open-source, clean-room design tool written from scratch in Rust, part of the ArtCraft Crafting Apps.",
     ));
@@ -214,12 +218,13 @@ pub fn show(app: &mut FigApp, ctx: &Context) {
     let t = Tokens::get(ctx);
     if app.ui.about {
         let mut open = true;
-        window(tr("About FigCraft"), ctx).open(&mut open).show(ctx, |ui| {
+        let title = app.brand_label(tr("About FigCraft"));
+        window(&title, ctx).open(&mut open).show(ctx, |ui| {
             ui.set_width(ABOUT_WIDTH);
             tab_strip(ui, &t, &AboutTab::ALL, AboutTab::label, &mut app.ui.about_tab);
             ui.add_space(12.0);
             match app.ui.about_tab {
-                AboutTab::About => about_body(ui, &t),
+                AboutTab::About => about_body(ui, &t, app.services.branding()),
                 AboutTab::Contributors => crate::credits::contributors_ui(ui),
                 AboutTab::Models => crate::credits::models_ui(ui),
             }

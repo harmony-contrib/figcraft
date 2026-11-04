@@ -141,7 +141,7 @@ pub fn tab_bar(app: &mut FigApp, ui: &mut Ui) {
         let mut detach = None;
         let mut dragging = None;
         let mut dropped = None;
-        let several = !ui.ctx().embed_viewports();
+        let several = !cfg!(target_env = "ohos") && !ui.ctx().embed_viewports();
         for (slot, &w) in layout.widths.iter().enumerate() {
             let i = document_tabs[layout.first + slot];
             let d = &app.session.docs[i];

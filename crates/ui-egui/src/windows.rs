@@ -189,10 +189,10 @@ pub(crate) fn fail_input_acks(app: &mut FigApp, viewport: ViewportId) {
     app.input_acks = kept;
 }
 
-fn title_of(ds: Option<&DocState>) -> String {
+fn title_of(ds: Option<&DocState>, name: &str) -> String {
     match ds {
-        Some(ds) => format!("{}{} – FigCraft", ds.doc.name, if ds.is_dirty() { " •" } else { "" }),
-        None => "FigCraft".into(),
+        Some(ds) => format!("{}{} – {name}", ds.doc.name, if ds.is_dirty() { " •" } else { "" }),
+        None => name.into(),
     }
 }
 
@@ -209,7 +209,7 @@ impl FigApp {
 
     /// The window title: the file it shows and whether it has unsaved changes.
     pub fn title(&self) -> String {
-        title_of(self.session.ds().ok().filter(|d| self.shows(d.uid)))
+        title_of(self.session.ds().ok().filter(|d| self.shows(d.uid)), self.display_name())
     }
 
     /// Files in this window with unsaved changes (a branch tab's edits live on in its file).
@@ -252,7 +252,7 @@ pub fn open(app: &mut FigApp, ctx: &Context, index: Option<usize>, path: Option<
     // shortcut: eframe 0.37 gives only the main window an AccessKit adapter, so other windows have
     // no screen-reader tree; while a screen reader runs files stay tabs here. Upgrade when eframe
     // adapts every viewport.
-    let one = if ctx.embed_viewports() {
+    let one = if cfg!(target_env = "ohos") || ctx.embed_viewports() {
         Some("This build has one window: files open as tabs")
     } else if crate::a11y::active(ctx) {
         Some("With a screen reader running, files open as tabs in the main window")
@@ -361,7 +361,7 @@ pub fn list(app: &FigApp) -> Value {
             json!({
                 "id": id,
                 "main": id == 0,
-                "title": title_of(shown),
+                "title": title_of(shown, app.display_name()),
                 "files": app.session.docs.iter().filter(mine).map(|d| d.doc.name.as_str()).collect::<Vec<_>>(),
                 "active": shown.map(|d| d.doc.name.as_str()),
                 "focused": id == app.windows.focused,
@@ -603,7 +603,7 @@ pub(crate) fn repaint_others(app: &FigApp, ctx: &Context) {
 /// Keep the other windows open (each draws itself when it needs to).
 pub(crate) fn show(app: &FigApp, ctx: &Context) {
     for w in &app.windows.list {
-        let title = title_of(app.session.docs.iter().find(|d| Some(d.uid) == w.active));
+        let title = title_of(app.session.docs.iter().find(|d| Some(d.uid) == w.active), app.display_name());
         let mut b = ViewportBuilder::default().with_title(title).with_inner_size(w.size).with_min_inner_size([800.0, 500.0]).with_drag_and_drop(true);
         if let Some(p) = w.pos {
             b = b.with_position(p);

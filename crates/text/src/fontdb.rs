@@ -1240,6 +1240,8 @@ impl FontDb {
 fn system_font_dirs() -> Vec<std::path::PathBuf> {
     #[allow(unused_mut)]
     let mut v: Vec<std::path::PathBuf> = Vec::new();
+    #[cfg(target_env = "ohos")]
+    v.push("/system/fonts".into());
     #[cfg(target_os = "macos")]
     {
         // Subfolders (`Supplemental`) are walked too.

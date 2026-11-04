@@ -160,7 +160,7 @@ pub(crate) fn palette_sections(app: &FigApp, q: &str, tab: PaletteTab) -> Vec<(S
         PaletteTab::All => {
             let recents = app.session.prefs.recent_actions.iter().filter_map(|key| recent_row(app, key, q)).collect();
             let mut out = vec![(tr("Recents").to_string(), recents)];
-            out.extend(command_sections(q));
+            out.extend(command_sections_for(q, Some(app)));
             out
         }
         PaletteTab::Assets => asset_sections(app, q),
@@ -260,7 +260,12 @@ const MAX_HITS: usize = 60;
 /// (labels starting with the query, then the shortest), each group placed by its best row. Labels
 /// match in the UI language and in English. The Plugins menu's items come with the plugins
 /// ([`plugin_rows`]).
+#[cfg(test)]
 pub(crate) fn command_sections(q: &str) -> Vec<(String, Vec<ActionRow>)> {
+    command_sections_for(q, None)
+}
+
+fn command_sections_for(q: &str, app: Option<&FigApp>) -> Vec<(String, Vec<ActionRow>)> {
     let ql = q.trim().to_lowercase();
     let mut menu_of = std::collections::HashMap::new();
     for m in MENU.iter().filter(|m| m.label != SEP) {
@@ -289,6 +294,7 @@ pub(crate) fn command_sections(q: &str) -> Vec<(String, Vec<ActionRow>)> {
             Some(m) => i18n::menu_item(id, m.label),
             None => i18n::command(id, english),
         };
+        let label = app.map_or_else(|| label.to_string(), |app| app.brand_label(&label));
         let same = same_label(&label);
         if menu.is_some() {
             menu_labels.insert(same);
@@ -296,7 +302,7 @@ pub(crate) fn command_sections(q: &str) -> Vec<(String, Vec<ActionRow>)> {
             continue;
         }
         if matches(&ql, &label, &format!("{english} {id}")) {
-            hits.push((group, command_row(id, label.into_owned())));
+            hits.push((group, command_row(id, label)));
         }
     }
     if !ql.is_empty() {
@@ -397,11 +403,11 @@ pub(crate) fn recent_row(app: &FigApp, key: &str, q: &str) -> Option<ActionRow> 
         let spec = figcraft_engine::find_command(id);
         let menu_label = figcraft_engine::catalog::MENU.iter().find(|m| m.id == id);
         let english = menu_label.map(|m| m.label).or_else(|| spec.map(|s| s.label)).unwrap_or(id);
-        let label = i18n::command(id, english);
+        let label = app.brand_label(&i18n::command(id, english));
         if !available(id) || !matches(&ql, &label, &format!("{english} {id}")) {
             return None;
         }
-        return Some(command_row(id, label.into_owned()));
+        return Some(command_row(id, label));
     }
     if let Some(rest) = key.strip_prefix("plugin:") {
         let (pid, cid) = rest.split_once('/')?;

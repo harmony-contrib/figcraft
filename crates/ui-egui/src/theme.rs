@@ -1,6 +1,8 @@
 //! Design tokens (UI3 light and dark) and fonts.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
+#[cfg(feature = "upstream-branding")]
+use std::sync::OnceLock;
 
 use egui::{Color32, Context, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle, Visuals};
 
@@ -413,6 +415,7 @@ pub fn paint_wordmark(painter: &egui::Painter, left_center: egui::Pos2, size: f3
 }
 
 /// Paint the owner's original chameleon icon from the existing app asset.
+#[cfg(feature = "upstream-branding")]
 pub fn paint_app_icon(ui: &egui::Ui, rect: egui::Rect) {
     static ICON: OnceLock<Option<egui::ColorImage>> = OnceLock::new();
     let image = ICON.get_or_init(|| {
@@ -432,6 +435,10 @@ pub fn paint_app_icon(ui: &egui::Ui, rect: egui::Rect) {
     });
     ui.painter().image(texture.id(), rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
 }
+
+/// An unbranded host draws no upstream artwork.
+#[cfg(not(feature = "upstream-branding"))]
+pub fn paint_app_icon(_ui: &egui::Ui, _rect: egui::Rect) {}
 
 pub fn regular(size: f32) -> FontId {
     FontId::new(size, FontFamily::Proportional)
