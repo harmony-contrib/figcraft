@@ -12,12 +12,12 @@ pub struct Branding {
 impl FigApp {
     /// The distribution's name, independent of the document format.
     pub fn display_name(&self) -> &'static str {
-        self.services.branding().map_or("FigCraft", |brand| brand.name)
+        self.services.branding().map_or_else(crate::channel::name, |brand| brand.name)
     }
 
     /// Preserve translated wording around the host's name.
     pub(crate) fn brand_label(&self, translated: &str) -> String {
-        translated.replace("FigCraft", self.display_name())
+        self.services.branding().map_or_else(|| translated.to_owned(), |brand| translated.replace("FigCraft", brand.name))
     }
 }
 
@@ -74,6 +74,8 @@ mod tests {
     #[test]
     fn host_name_reaches_titles_and_translated_labels_without_changing_documents() {
         let mut app = FigApp::new(Session::empty(), Box::new(Host));
+        assert_eq!(app.framework_host.app().name, "Framune");
+        assert_eq!(app.framework_host.icon_png(), Some(b"invalid".as_slice()));
         assert_eq!(app.title(), "Framune");
         assert_eq!(crate::windows::list(&app)[0]["title"], "Framune");
         assert_eq!(app.brand_label("关于 FigCraft"), "关于 Framune");
