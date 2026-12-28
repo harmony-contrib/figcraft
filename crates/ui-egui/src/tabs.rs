@@ -153,6 +153,10 @@ pub fn tab_bar(app: &mut FigApp, ui: &mut Ui) {
         let mut detach = None;
         let mut dragging = None;
         let mut dropped = None;
+        // Where the tab being dragged was last seen: a touch lift sends the release and
+        // PointerGone together, so the release frame has no pointer position left.
+        let drag_id = ui.scope_id().with("tab_drag");
+        let last_drag: Option<(u64, egui::Pos2)> = ui.data(|d| d.get_temp(drag_id));
         let several = !cfg!(target_env = "ohos") && !ui.ctx().embed_viewports();
         for (slot, &w) in layout.widths.iter().enumerate() {
             let i = document_tabs[layout.first + slot];
@@ -168,10 +172,20 @@ pub fn tab_bar(app: &mut FigApp, ui: &mut Ui) {
             let close_r = Rect::from_min_max(body_r.right_top(), r.max);
             let resp = ui.interact(body_r, ui.scope_id().with(("tab", d.uid)), Sense::click_and_drag());
             let cresp = ui.interact(close_r, ui.scope_id().with(("tabclose", d.uid)), Sense::click()).tip(tr("Close tab"));
-            match tab_gesture(ui, &resp, rect, several) {
-                Some(TabGesture::Detach(p)) => detach = Some((i, Some(p))),
-                Some(TabGesture::Drop(x)) => dropped = Some((i, x)),
-                Some(TabGesture::Drag(p)) => dragging = Some((i, p)),
+            let last = last_drag.filter(|(uid, _)| *uid == d.uid).map(|(_, p)| p);
+            match tab_gesture(ui, &resp, rect, several, last) {
+                Some(TabGesture::Detach(p)) => {
+                    detach = Some((i, Some(p)));
+                    ui.data_mut(|data| data.remove::<(u64, egui::Pos2)>(drag_id));
+                }
+                Some(TabGesture::Drop(x)) => {
+                    dropped = Some((i, x));
+                    ui.data_mut(|data| data.remove::<(u64, egui::Pos2)>(drag_id));
+                }
+                Some(TabGesture::Drag(p)) => {
+                    dragging = Some((i, p));
+                    ui.data_mut(|data| data.insert_temp(drag_id, (d.uid, p)));
+                }
                 None => {}
             }
             if several {
@@ -389,12 +403,13 @@ enum TabGesture {
     Drag(egui::Pos2),
 }
 
-/// The drag on a tab body `resp` in the tab bar `rect`, if any.
-fn tab_gesture(ui: &Ui, resp: &egui::Response, rect: Rect, several: bool) -> Option<TabGesture> {
+/// The drag on a tab body `resp` in the tab bar `rect`, if any. `last` is where the drag was last
+/// seen, used when the pointer has already left the window in the frame the drag ends.
+fn tab_gesture(ui: &Ui, resp: &egui::Response, rect: Rect, several: bool, last: Option<egui::Pos2>) -> Option<TabGesture> {
     if !(resp.dragged() || resp.drag_stopped()) {
         return None;
     }
-    let p = ui.input(|inp| inp.pointer.latest_pos())?;
+    let p = ui.input(|inp| inp.pointer.latest_pos()).or(last)?;
     if !resp.drag_stopped() {
         return Some(TabGesture::Drag(p));
     }
